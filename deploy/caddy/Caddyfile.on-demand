@@ -1,0 +1,29 @@
+# Caddy On-Demand TLS 自动签发模板（公网直连 HTTP-01，无需 DNS API Token）
+# 适用场景：面板与所有绑定的代理域名均为公网 A/AAAA 解析到本机，且公网 80/443 端口可达。
+# 效果：在面板“域名绑定”新增任意独立域名并启用后，首次 HTTPS 访问时自动申请证书并持久化缓存，
+#       无需修改本文件或重启 Caddy。
+#
+# 注意：
+#   - 若作为 Docker Compose `caddy` profile 启动，upstream 为 hub-proxy:62077（本配置默认）。
+#   - 若在宿主机直接运行 Caddy，请将下面两处 hub-proxy:62077 改为 127.0.0.1:62077。
+#   - 若域名在 Cloudflare 解析，动态按需签发需保持“灰云 DNS Only”，勿走小黄云或自行保证直连握手。
+
+{
+	email {$ACME_EMAIL:admin@example.com}
+
+	on_demand_tls {
+		ask http://hub-proxy:62077/api/tls/check
+		interval 2m
+		burst 5
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+
+	reverse_proxy hub-proxy:62077 {
+		flush_interval -1
+	}
+}

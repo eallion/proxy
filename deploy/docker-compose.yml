@@ -1,0 +1,112 @@
+services:
+  hub-proxy:
+    image: ghcr.io/eallion/proxy:latest
+    # 或使用 Docker Hub 镜像:
+    # image: docker.io/eallion/proxy:latest
+    # 如需本地源码构建，取消下方 build 注释:
+    # build:
+    #   context: ..
+    #   dockerfile: Dockerfile
+    container_name: hub-proxy
+    restart: unless-stopped
+    volumes:
+      # 持久化 config.yaml（域名绑定、账户、会话密钥与安全策略）
+      - ./data:/data
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - PROXY_CONFIG=/data/config.yaml
+      - PROXY_LISTEN=0.0.0.0:62077
+      - PROXY_PANEL_DOMAIN=${PROXY_PANEL_DOMAIN:-}
+      - PROXY_ADMIN_USER=${PROXY_ADMIN_USER:-admin}
+      - PROXY_ADMIN_PASSWORD=${PROXY_ADMIN_PASSWORD:-}
+      - PROXY_ADMIN_CF_EMAIL=${PROXY_ADMIN_CF_EMAIL:-}
+      - PROXY_TURNSTILE_SITE_KEY=${PROXY_TURNSTILE_SITE_KEY:-}
+      - PROXY_TURNSTILE_SECRET_KEY=${PROXY_TURNSTILE_SECRET_KEY:-}
+      - PROXY_CF_ACCESS_ENABLED=${PROXY_CF_ACCESS_ENABLED:-false}
+      - PROXY_CF_ACCESS_TEAM_DOMAIN=${PROXY_CF_ACCESS_TEAM_DOMAIN:-}
+      - PROXY_CF_ACCESS_AUD=${PROXY_CF_ACCESS_AUD:-}
+      - PROXY_UPSTREAM=${PROXY_UPSTREAM:-}
+      - PROXY_DOCKER_HUB_USER=${PROXY_DOCKER_HUB_USER:-}
+      - PROXY_DOCKER_HUB_PASS=${PROXY_DOCKER_HUB_PASS:-}
+    # 默认仅绑定宿主机回环地址（独立使用时由宿主机 Nginx / Caddy / cloudflared 接入）
+    ports:
+      - "127.0.0.1:62077:62077"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:62077/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # 可选前置反代网关：Nginx（需提前准备 ./certs 证书，启动命令: docker compose --profile nginx up -d）
+  nginx:
+    profiles: ["nginx"]
+    image: nginx:alpine
+    container_name: hub-proxy-nginx
+    restart: unless-stopped
+    depends_on:
+      hub-proxy:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/compose.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/ssl/certs:ro
+
+  # 可选前置网关（Caddy On-Demand TLS，启动命令: docker compose --profile caddy up -d）
+  caddy:
+    profiles: ["caddy"]
+    image: caddy:2-alpine
+    container_name: hub-proxy-caddy
+    restart: unless-stopped
+    depends_on:
+      hub-proxy:
+        condition: service_healthy
+    environment:
+      - ACME_EMAIL=${ACME_EMAIL:-admin@example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile.on-demand:/etc/caddy/Caddyfile:ro
+      # 必须持久化 /data 与 /config，防止重启后重复申请证书触达 Let's Encrypt 限额
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # 可选前置网关（DNS-01 + On-Demand TLS，支持仅内网域名与跨主域自动签发，启动命令: docker compose --profile caddy-dns up -d --build）
+  caddy-dns:
+    profiles: ["caddy-dns"]
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile.dns
+    container_name: hub-proxy-caddy-dns
+    restart: unless-stopped
+    depends_on:
+      hub-proxy:
+        condition: service_healthy
+    environment:
+      - ACME_EMAIL=${ACME_EMAIL:-admin@example.com}
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
+    # 若仅用于内网解析域名且不暴露公网端口，可改为绑定内网接口 IP，例如 "100.64.0.10:443:443" 并移除 80:80
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile.dns-on-demand:/etc/caddy/Caddyfile:ro
+      # 必须持久化 /data 与 /config
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

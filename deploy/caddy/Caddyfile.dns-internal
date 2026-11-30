@@ -1,0 +1,38 @@
+# Caddy 仅内网域名 DNS-01 自动签发证书模板
+# 适用场景：代理域名仅在内网 DNS / Split DNS / /etc/hosts 解析（无公网 80/443 HTTP-01 入口），
+# 需要通过 DNS API 自动完成 ACME DNS-01 质询签发公开受信任的 HTTPS 证书。
+#
+# 前置准备：
+#   1. 标准版 Caddy 不含第三方 DNS 插件，需通过官方下载页勾选或 xcaddy 编译含 DNS 模块的 Caddy：
+#      xcaddy build --with github.com/caddy-dns/cloudflare
+#   2. 通过环境变量传入 Cloudflare API Token（权限: Zone:Zone:Read, Zone:DNS:Edit）：
+#      export CLOUDFLARE_API_TOKEN="your_api_token"
+#   3. 可选：将下面每个站点的 bind 设为服务器的内网网卡 IP（例如 100.64.0.10 或 10.0.0.1），
+#      避免占用公网 443 端口，同时客户端需在内网 DNS 或 /etc/hosts 将域名解析到该内网 IP。
+
+{
+	email admin@example.com
+	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+}
+
+dash.example.com {
+	# bind 100.64.0.10
+	reverse_proxy 127.0.0.1:62077 {
+		flush_interval -1
+	}
+}
+
+# 独立主域名且仅在内网解析的代理域名示例
+github.internal-zone.net {
+	# bind 100.64.0.10
+	reverse_proxy 127.0.0.1:62077 {
+		flush_interval -1
+	}
+}
+
+docker.example.org, ghcr.example.cc {
+	# bind 100.64.0.10
+	reverse_proxy 127.0.0.1:62077 {
+		flush_interval -1
+	}
+}

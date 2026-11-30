@@ -1,0 +1,105 @@
+@source "../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
+@import "@cloudflare/kumo/styles/tailwind";
+@import "tailwindcss";
+@plugin "@iconify/tailwind4" {
+  prefixes: simple-icons;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--color-kumo-canvas, light-dark(#fafafa, #0d0d10));
+  color: var(--color-kumo-default, light-dark(#18181b, #f4f4f5));
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Responsive table wrapper per modern-web-guidance responsive-table */
+.kumo-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.kumo-table-region:focus-visible {
+  outline: 2px solid var(--color-kumo-brand, #f6821f);
+  outline-offset: 2px;
+}
+
+@container (width < 640px) {
+  .responsive-kumo-table,
+  .responsive-kumo-table thead,
+  .responsive-kumo-table tbody,
+  .responsive-kumo-table tr,
+  .responsive-kumo-table th,
+  .responsive-kumo-table td {
+    display: block;
+  }
+
+  .responsive-kumo-table thead {
+    display: none;
+  }
+
+  .responsive-kumo-table tbody tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid var(--color-kumo-line, light-dark(#e4e4e7, #27272a));
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .responsive-kumo-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    opacity: 0.75;
+  }
+}
+
+/* Copy confirmation bubble & reduced-motion support */
+.copy-feedback-tip {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.copy-feedback-tip[data-visible="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-feedback-tip {
+    transition: none;
+  }
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

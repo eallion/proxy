@@ -1,0 +1,353 @@
+# Hub Proxy 完整配置文件示例
+# 复制为 config.yaml 或挂载到容器 /data/config.yaml 后按需修改。
+# 面板中修改域名映射、用户绑定、接入模式、限流或黑白名单会自动写回此文件（权限 0600）。
+
+server:
+  # 内部 HTTP 监听地址（默认端口 62077；Docker 容器内运行可设为 0.0.0.0:62077）
+  listen: "127.0.0.1:62077"
+  read_timeout: "30s"
+  idle_timeout: "120s"
+  # 允许透传 CF-Connecting-IP / X-Real-IP / X-Forwarded-For 的可信反代网关或隧道网段
+  # 仅填写本机 Nginx/Caddy/cloudflared 或 Docker 网桥地址，切勿包含不受信任的客户端网段
+  trusted_proxies:
+    - "127.0.0.0/8"
+    - "::1/128"
+    - "172.16.0.0/12"
+  # 判定为“内网组网访问”的客户端网段（默认留空；可在面板勾选或按需填写私有专线 / VPN 网段）
+  # 常见可选项包括 127.0.0.0/8, ::1/128, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7
+  internal_cidrs: []
+
+panel:
+  # 面板控制台独立域名（仅服务 Web UI、/healthz 与 /api/*，与代理域名可完全不同）
+  domain: "proxy.example.com"
+  extra_domains:
+    - "localhost"
+    - "127.0.0.1"
+  # 首次启动时若未设置 session_secret / users，系统会自动生成或从 PROXY_ADMIN_* 环境变量创建
+  session_secret: ""
+  users: []
+  turnstile:
+    # 推荐通过环境变量 PROXY_TURNSTILE_SITE_KEY / PROXY_TURNSTILE_SECRET_KEY 配置
+    site_key: ""
+    secret_key: ""
+  cf_access:
+    enabled: false
+    team_domain: "" # 例如 "myteam.cloudflareaccess.com"
+    aud: ""         # Cloudflare Zero Trust Application Audience Tag
+
+upstream:
+  proxy: ""
+  timeout: "600s"
+  token_cache_ttl: "4m"
+  docker_hub:
+    username: ""
+    password: ""
+
+# 动态域名绑定列表（一域一平台，内置示例 *.example.com 默认保持禁用，请替换为实际域名并设 enabled: true）
+# kind:        registry | github | huggingface
+# access_mode: inherit（跟随全局） | any | public | internal | direct | cf_dns | cf_tunnel
+domains:
+  - id: "docker"
+    domain: "docker.example.com"
+    kind: "registry"
+    upstream: "https://registry-1.docker.io"
+    auth_realm: "https://auth.docker.io/token"
+    auth_service: "registry.docker.io"
+    default_namespace: "library"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "github"
+    domain: "github.example.com"
+    kind: "github"
+    upstream: "https://github.com"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "ghcr"
+    domain: "ghcr.example.com"
+    kind: "registry"
+    upstream: "https://ghcr.io"
+    auth_realm: "https://ghcr.io/token"
+    auth_service: "ghcr.io"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "nvcr"
+    domain: "nvcr.example.com"
+    kind: "registry"
+    upstream: "https://nvcr.io"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "k8s"
+    domain: "k8s.example.com"
+    kind: "registry"
+    upstream: "https://registry.k8s.io"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "quay"
+    domain: "quay.example.com"
+    kind: "registry"
+    upstream: "https://quay.io"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "mcr"
+    domain: "mcr.example.com"
+    kind: "registry"
+    upstream: "https://mcr.microsoft.com"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "ecr"
+    domain: "ecr.example.com"
+    kind: "registry"
+    upstream: "https://public.ecr.aws"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "gcr"
+    domain: "gcr.example.com"
+    kind: "registry"
+    upstream: "https://gcr.io"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "pkg-us"
+    domain: "pkg-us.example.com"
+    kind: "registry"
+    upstream: "https://us-docker.pkg.dev"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "ollama"
+    domain: "ollama.example.com"
+    kind: "registry"
+    upstream: "https://registry.ollama.ai"
+    default_namespace: "library"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "glcr"
+    domain: "glcr.example.com"
+    kind: "registry"
+    upstream: "https://registry.gitlab.com"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "lscr"
+    domain: "lscr.example.com"
+    kind: "registry"
+    upstream: "https://lscr.io"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "elastic"
+    domain: "elastic.example.com"
+    kind: "registry"
+    upstream: "https://docker.elastic.co"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "cgr"
+    domain: "cgr.example.com"
+    kind: "registry"
+    upstream: "https://cgr.dev"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "gitlab"
+    domain: "gitlab.example.com"
+    kind: "github"
+    upstream: "https://gitlab.com"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "bitbucket"
+    domain: "bitbucket.example.com"
+    kind: "github"
+    upstream: "https://bitbucket.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "codeberg"
+    domain: "codeberg.example.com"
+    kind: "github"
+    upstream: "https://codeberg.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "gitea"
+    domain: "gitea.example.com"
+    kind: "github"
+    upstream: "https://gitea.com"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "forgejo"
+    domain: "forgejo.example.com"
+    kind: "github"
+    upstream: "https://code.forgejo.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "sourcehut"
+    domain: "srht.example.com"
+    kind: "github"
+    upstream: "https://git.sr.ht"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "gnome"
+    domain: "gnome.example.com"
+    kind: "github"
+    upstream: "https://gitlab.gnome.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "kde"
+    domain: "kde.example.com"
+    kind: "github"
+    upstream: "https://invent.kde.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "debian"
+    domain: "salsa.example.com"
+    kind: "github"
+    upstream: "https://salsa.debian.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "fedora"
+    domain: "fedora.example.com"
+    kind: "github"
+    upstream: "https://forge.fedoraproject.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_scripts: true
+    rewrite_lfs: true
+
+  - id: "kernel"
+    domain: "kernel.example.com"
+    kind: "github"
+    upstream: "https://git.kernel.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "gnu"
+    domain: "savannah.example.com"
+    kind: "github"
+    upstream: "https://git.savannah.gnu.org"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "launchpad"
+    domain: "launchpad.example.com"
+    kind: "github"
+    upstream: "https://git.launchpad.net"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "sourceforge"
+    domain: "sf.example.com"
+    kind: "github"
+    upstream: "https://git.code.sf.net"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+
+  - id: "huggingface"
+    domain: "hf.example.com"
+    kind: "huggingface"
+    upstream: "https://huggingface.co"
+    enabled: false
+    pinned: false
+    access_mode: "inherit"
+    rewrite_xet: true
+
+security:
+  # 全局统一接入限制（默认应用于所有 access_mode: inherit 的代理域名，不影响登录查看面板）
+  # 可选值: any | public | internal | direct | cf_dns | cf_tunnel
+  access_mode: "any"
+
+  # 请求频次限制（IPv4 /32、IPv6 /64）
+  rate_limit:
+    enabled: true
+    requests_per_second: 20
+    burst: 60
+    exempt_cidrs:
+      - "127.0.0.0/8"
+      - "::1/128"
+
+  # 并发连接数限制（全局 + 单 IP）
+  connection_limit:
+    enabled: true
+    max_concurrent_total: 256
+    max_concurrent_per_ip: 16
+
+  # 下载速率限制（KB/s，0 表示不限速）
+  download_limit:
+    enabled: false
+    global_rate_kbps: 0
+    per_ip_rate_kbps: 10240
+
+  # 代理流量 IP / CIDR 访问控制（默认 disabled 不启用；可选 allowlist | blocklist）
+  ip_acl:
+    mode: "disabled"
+    allow_cidrs: []
+    block_cidrs: []
+
+  # 仓库 / 命名空间通配符访问控制（disabled | allowlist | blocklist）
+  repo_acl:
+    mode: "disabled"
+    allow_patterns: []
+    block_patterns: []

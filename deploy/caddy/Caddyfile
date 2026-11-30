@@ -1,0 +1,13 @@
+# Caddy 公网 A 记录直连反代模板（自动 HTTPS 证书，反代至 127.0.0.1:62077）
+# 面板域名与各个代理服务域名完全独立，无需共用主域名。
+
+dash.example.com,
+docker.example.org,
+github.example.net,
+ghcr.example.cc,
+nvcr.example.cc,
+hf.example.io {
+	reverse_proxy 127.0.0.1:62077 {
+		flush_interval -1
+	}
+}

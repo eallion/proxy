@@ -1,0 +1,31 @@
+# Cloudflare Tunnel Ingress 配置模板 (~/.cloudflared/config.yml)
+# 适用接入模式：Cloudflare Tunnel (cf_tunnel)
+#
+# 说明：
+#   - Cloudflare 共有两种接入方式：
+#       1) Cloudflare Tunnel：通过 cloudflared 隧道内网出站直连 http://127.0.0.1:62077（本模板），公网无需放行端口；
+#       2) Cloudflare DNS（小黄云代理回源）：在 Cloudflare DNS 添加指向服务器公网 IP 的 A/AAAA 记录并开启橙云代理，
+#          由 deploy/nginx/direct.conf 或 Caddy 接收回源并保留 X-Real-IP / CF-Connecting-IP 转发至 62077。
+#   - 面板域名与各个代理服务域名完全独立，无需共用同一个主域名。
+
+tunnel: <TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  # 面板控制台域名（建议配合 Cloudflare Access 零信任策略并在面板账号中绑定邮箱）
+  - hostname: dash.example.com
+    service: http://127.0.0.1:62077
+
+  # 独立绑定的各类代理域名示例
+  - hostname: docker.example.org
+    service: http://127.0.0.1:62077
+  - hostname: github.example.net
+    service: http://127.0.0.1:62077
+  - hostname: ghcr.example.cc
+    service: http://127.0.0.1:62077
+  - hostname: nvcr.example.cc
+    service: http://127.0.0.1:62077
+  - hostname: hf.example.io
+    service: http://127.0.0.1:62077
+
+  - service: http_status:404

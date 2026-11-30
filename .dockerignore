@@ -1,0 +1,10 @@
+.git
+bin
+deploy/data
+config.yaml
+web/node_modules
+web/dist/*
+!web/dist/.keep
+*.log
+.DS_Store
+.Trash-*
